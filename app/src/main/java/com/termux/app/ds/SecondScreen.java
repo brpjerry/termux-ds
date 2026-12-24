@@ -58,11 +58,12 @@ final class SecondScreen {
     /**
      * Height for the keys on the second screen, with rows the same size in dp as in the normal key bar.
      *
-     * @param rowHeightPx The height of a row in the normal key bar, in the activity's pixels.
+     * @param rowHeightPx The height of a row in the normal key bar, in pixels.
+     * @param keyBarDensity The density that height was computed for.
      * @param scale The {@code terminal-toolbar-height} property.
      */
-    static int keysHeightPx(float rowHeightPx, float activityDensity, float secondScreenDensity, int rows, float scale) {
-        return Math.round(rowHeightPx / activityDensity * secondScreenDensity * rows * scale);
+    static int keysHeightPx(float rowHeightPx, float keyBarDensity, float secondScreenDensity, int rows, float scale) {
+        return Math.round(rowHeightPx / keyBarDensity * secondScreenDensity * rows * scale);
     }
 
 }

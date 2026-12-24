@@ -23,10 +23,10 @@
 
 ## Review Focus
 
-1. A TV or USB-C monitor is connected: the keys stay where they were (Task 2, `externalDisplayIsNotUsed`).
-2. Termux itself is moved to the bottom screen: normal key bar, no keys window over the terminal (Task 2, `activityOnSecondScreenIsNotUsed`).
-3. The bottom panel is switched off while Termux is open: the key bar returns to the top (Task 2, `panelThatIsOffIsNotUsed`, plus device check).
-4. A device that doesn't say what kind of display it has: normal key bar (Task 2, `unknownDisplayTypeIsNotUsed`).
+1. A TV or USB-C monitor is connected: the keys stay where they were (Task 2, `externalDisplayIsNotBuiltIn`).
+2. Termux itself is moved to the bottom screen: normal key bar, no keys window over the terminal (Task 2, `activityOnSecondScreenKeepsItsKeys`).
+3. The bottom panel is switched off while Termux is open: the key bar returns to the top (Task 2, device check).
+4. A device that doesn't say what kind of display it has: normal key bar (Task 2, `displayThatDoesNotSayWhatItIsIsNotBuiltIn`).
 5. The user already has `extra-keys` in `termux.properties`: it fully replaces the new default (Task 3, existing property path, device check).
 
 ---

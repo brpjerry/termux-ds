@@ -40,15 +40,19 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
     private final DisplayManager mDisplayManager;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mRestoreKeyBar = this::restoreKeyBar;
+    /** The density behind the activity's key bar height, which stays the same when it moves to another display. */
+    private final float mKeyBarDensity;
 
     private boolean mStarted;
     /** Whether the normal key bar is hidden because the keys are on the second screen. */
     private boolean mReplacesKeyBar;
     @Nullable private KeysWindow mWindow;
 
+    /** Should be called in mActivity.onCreate() after the height of the normal key bar is read. */
     public SecondScreenKeys(TermuxActivity activity) {
         mActivity = activity;
         mDisplayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        mKeyBarDensity = activity.getResources().getDisplayMetrics().density;
     }
 
     /** Should be called when mActivity.onStart() is called. */
@@ -84,7 +88,7 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             dismiss();
             mHandler.postDelayed(mRestoreKeyBar, SCREEN_OFF_DELAY_MS);
         } else if (display != null && show(display)) {
-            mWindow.setRows(keys.getMatrix().length);
+            mWindow.setRows(keys.getMatrix().length, mKeyBarDensity);
             hideKeyBar();
         } else {
             dismiss();
@@ -151,7 +155,8 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
 
     @Override
     public void onDisplayChanged(int displayId) {
-        update();
+        // The main screen can change often, such as its refresh rate, and doesn't matter here.
+        if (displayId != Display.DEFAULT_DISPLAY) update();
     }
 
 
@@ -190,9 +195,16 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             setContentView(root);
         }
 
-        void setRows(int rows) {
+        @Override
+        protected void onStop() {
+            super.onStop();
+            // A CTRL or ALT that was active here must not apply to what is typed next.
+            if (mActivity.getExtraKeysView() == mKeys) mActivity.setExtraKeysView(null);
+        }
+
+        void setRows(int rows, float keyBarDensity) {
             int height = SecondScreen.keysHeightPx(mActivity.getTerminalToolbarDefaultHeight(),
-                mActivity.getResources().getDisplayMetrics().density, getResources().getDisplayMetrics().density,
+                keyBarDensity, getResources().getDisplayMetrics().density,
                 rows, mActivity.getProperties().getTerminalToolbarHeightScaleFactor());
             if (mKeys.getLayoutParams().height == height) return;
             mKeys.getLayoutParams().height = height;

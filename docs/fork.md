@@ -16,6 +16,7 @@ are disabled in the repository's Actions settings.
 ## Syncing with upstream
 
 ```sh
+git fetch origin                                  # first: the next line sets the FETCH_HEAD used below
 git fetch https://github.com/termux/termux-app.git master
 git push origin FETCH_HEAD:refs/heads/master      # refuses if master ever diverged
 git switch -c sync-upstream origin/ds
@@ -57,5 +58,6 @@ To sign a release build locally:
 export RELEASE_KEYSTORE=/path/to/termux-ds-release.jks RELEASE_KEY_ALIAS=termux-ds
 read -rs RELEASE_KEYSTORE_PASSWORD && export RELEASE_KEYSTORE_PASSWORD
 export RELEASE_KEY_PASSWORD="$RELEASE_KEYSTORE_PASSWORD" TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1
+export TERMUX_DS_VERSION_CODE=2001    # at least that of the installed release, or Android refuses the update
 ./gradlew :app:assembleRelease    # app/build/outputs/apk/release/
 ```

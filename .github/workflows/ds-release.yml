@@ -73,8 +73,13 @@ jobs:
             echo "::error::The APK is not signed with the release key"
             exit 1
           fi
-          "$tools/aapt2" dump badging dist/*.apk | head -1 | tee badging.txt
-          grep -q "versionCode='$TERMUX_DS_VERSION_CODE' versionName='$TERMUX_APP_VERSION_NAME'" badging.txt
+          # Not piped into head: that ends aapt2 early, which fails the step.
+          "$tools/aapt2" dump badging dist/*.apk > badging.txt
+          head -1 badging.txt
+          if ! grep -Fq "versionCode='$TERMUX_DS_VERSION_CODE' versionName='$TERMUX_APP_VERSION_NAME'" badging.txt; then
+            echo "::error::The APK doesn't have the tag's version"
+            exit 1
+          fi
 
       - name: Publish the GitHub release
         env:

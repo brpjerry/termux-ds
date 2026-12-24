@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -163,6 +164,8 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
      * for a keyboard that it thinks it has requested already, and Android ignores that.
      */
     private void claimKeyboard() {
+        // Older versions keep no such request, and can't tell reliably if the keyboard is visible.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
         if (KeyboardUtils.isSoftKeyboardVisible(mActivity)) return;
 
         // Only the screen that was used last can have the keyboard.

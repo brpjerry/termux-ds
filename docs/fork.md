@@ -26,6 +26,9 @@ are built for that path. So it replaces Termux on a device rather than sitting b
 - **Sidebar, keyboard and settings buttons** (☰ ⌨ ⚙) at the bottom edge of the bottom screen, with
   room for a keyboard above them. With gesture navigation Android takes the swipe that opens the
   sidebar, and a tap on the terminal doesn't bring up the keyboard while a program uses the mouse.
+- **No navigation bar** on the top screen while the keys are on the bottom one. The home and back
+  gestures still work. Android shows the bar again while a keyboard is open. `fullscreen = true` in
+  `~/.termux/termux.properties` hides the status bar too.
 
 ## Branches
 

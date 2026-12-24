@@ -22,6 +22,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.viewpager.widget.ViewPager;
 
 import com.termux.R;
@@ -37,6 +38,7 @@ import com.termux.shared.view.KeyboardUtils;
 /**
  * Shows the extra keys on the bottom screen of a dual-screen handheld instead of under the terminal,
  * and the {@link BottomRow} at that screen's bottom edge, which leaves room for a keyboard in between.
+ * The main screen's navigation bar is hidden meanwhile, so that the terminal reaches its bottom edge.
  * Without a usable second screen the normal key bar is left as it is.
  */
 public final class SecondScreenKeys implements DisplayManager.DisplayListener {
@@ -145,12 +147,14 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         keyBar.setVisibility(View.GONE);
         // The terminal reads CTRL, ALT, SHIFT and FN from this view.
         mActivity.setExtraKeysView(mWindow.mKeys);
+        setNavigationBarShown(false);
         mReplacesKeyBar = true;
     }
 
     private void restoreKeyBar() {
         if (!mReplacesKeyBar) return;
         mReplacesKeyBar = false;
+        setNavigationBarShown(true);
         ViewPager keyBar = mActivity.getTerminalToolbarViewPager();
         // Null if the key bar was never shown. It then sets its own view when it is.
         mActivity.setExtraKeysView(keyBar.findViewById(R.id.terminal_toolbar_extra_keys));
@@ -178,6 +182,15 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         // Withdraws the old request, so that the next one counts as new.
         WindowCompat.getInsetsController(mActivity.getWindow(), mActivity.getWindow().getDecorView())
             .hide(WindowInsetsCompat.Type.ime());
+    }
+
+    private void setNavigationBarShown(boolean show) {
+        WindowInsetsControllerCompat controller =
+            WindowCompat.getInsetsController(mActivity.getWindow(), mActivity.getWindow().getDecorView());
+        // Keeps the home and back gestures working while the bar is hidden.
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+        if (show) controller.show(WindowInsetsCompat.Type.navigationBars());
+        else controller.hide(WindowInsetsCompat.Type.navigationBars());
     }
 
     @Override

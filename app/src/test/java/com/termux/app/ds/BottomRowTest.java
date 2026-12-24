@@ -19,7 +19,7 @@ import java.util.List;
 @RunWith(RobolectricTestRunner.class)
 public class BottomRowTest {
 
-    /** Keys that reached Termux's own handler. */
+    /** Keys that reached Termux's own handler, and when the keyboard was claimed. */
     private final List<String> mTermuxKeys = new ArrayList<>();
     private int mSettingsOpened;
 
@@ -33,15 +33,15 @@ public class BottomRowTest {
         public boolean performExtraKeyButtonHapticFeedback(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
             return false;
         }
-    }, () -> mSettingsOpened++);
+    }, () -> mSettingsOpened++, () -> mTermuxKeys.add("claim"));
 
     // Bugs caught: 0, False positives: 0
     @Test
     public void drawerAndKeyboardKeysGoToTermux() {
         press("☰");
         press("⌨");
-        // The names TermuxTerminalExtraKeys acts on.
-        Assert.assertEquals(Arrays.asList("DRAWER", "KEYBOARD"), mTermuxKeys);
+        // The names TermuxTerminalExtraKeys acts on. It can't show a keyboard that wasn't claimed first.
+        Assert.assertEquals(Arrays.asList("DRAWER", "claim", "KEYBOARD"), mTermuxKeys);
         Assert.assertEquals(0, mSettingsOpened);
     }
 

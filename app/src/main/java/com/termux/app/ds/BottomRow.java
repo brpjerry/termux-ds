@@ -17,20 +17,26 @@ import org.json.JSONException;
  */
 final class BottomRow implements ExtraKeysView.IExtraKeysView {
 
+    private static final String KEY_KEYBOARD = "KEYBOARD";
     private static final String KEY_SETTINGS = "SETTINGS";
 
     private final ExtraKeysView.IExtraKeysView mTermuxKeys;
     private final Runnable mOpenSettings;
+    private final Runnable mClaimKeyboard;
 
-    /** @param termuxKeys Handles all keys but settings, which Termux has no key for. */
-    BottomRow(ExtraKeysView.IExtraKeysView termuxKeys, Runnable openSettings) {
+    /**
+     * @param termuxKeys Handles all keys but settings, which Termux has no key for.
+     * @param claimKeyboard Runs before Termux shows or hides the keyboard.
+     */
+    BottomRow(ExtraKeysView.IExtraKeysView termuxKeys, Runnable openSettings, Runnable claimKeyboard) {
         mTermuxKeys = termuxKeys;
         mOpenSettings = openSettings;
+        mClaimKeyboard = claimKeyboard;
     }
 
     static ExtraKeysInfo getKeys() {
         try {
-            return new ExtraKeysInfo("[['DRAWER', 'KEYBOARD', {key: '" + KEY_SETTINGS + "', display: '⚙'}]]",
+            return new ExtraKeysInfo("[['DRAWER', '" + KEY_KEYBOARD + "', {key: '" + KEY_SETTINGS + "', display: '⚙'}]]",
                 "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -39,10 +45,13 @@ final class BottomRow implements ExtraKeysView.IExtraKeysView {
 
     @Override
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
-        if (KEY_SETTINGS.equals(buttonInfo.getKey()))
+        if (KEY_SETTINGS.equals(buttonInfo.getKey())) {
             mOpenSettings.run();
-        else
-            mTermuxKeys.onExtraKeyButtonClick(view, buttonInfo, button);
+            return;
+        }
+        if (KEY_KEYBOARD.equals(buttonInfo.getKey()))
+            mClaimKeyboard.run();
+        mTermuxKeys.onExtraKeyButtonClick(view, buttonInfo, button);
     }
 
     @Override

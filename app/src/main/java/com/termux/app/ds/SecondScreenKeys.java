@@ -1,5 +1,6 @@
 package com.termux.app.ds;
 
+import android.app.ActivityManager;
 import android.app.Presentation;
 import android.content.Context;
 import android.content.Intent;
@@ -13,10 +14,13 @@ import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager.widget.ViewPager;
 
 import com.termux.R;
@@ -27,6 +31,7 @@ import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.view.KeyboardUtils;
 
 /**
  * Shows the extra keys on the bottom screen of a dual-screen handheld instead of under the terminal,
@@ -108,7 +113,7 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         if (mWindow != null && mWindow.getDisplay().getDisplayId() == display.getDisplayId()) return true;
         dismiss();
 
-        KeysWindow window = new KeysWindow(mActivity, display);
+        KeysWindow window = new KeysWindow(mActivity, display, this::claimKeyboard);
         // The system closes the window itself when its display goes away or changes size.
         window.setOnDismissListener(dialog -> {
             if (mWindow != window) return;
@@ -151,6 +156,27 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         keyBar.setVisibility(mActivity.getPreferences().shouldShowTerminalToolbar() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Makes the terminal the keyboard's target again. When something else on the second screen gets
+     * focus, such as the device's own menu, Android closes the keyboard and gives it to that window.
+     * The activity isn't told, because its window keeps the focus of its own screen: it goes on asking
+     * for a keyboard that it thinks it has requested already, and Android ignores that.
+     */
+    private void claimKeyboard() {
+        if (KeyboardUtils.isSoftKeyboardVisible(mActivity)) return;
+
+        // Only the screen that was used last can have the keyboard.
+        ActivityManager activityManager = (ActivityManager) mActivity.getSystemService(Context.ACTIVITY_SERVICE);
+        for (ActivityManager.AppTask task : activityManager.getAppTasks()) {
+            if (task.getTaskInfo().id == mActivity.getTaskId()) task.moveToFront();
+        }
+        InputMethodManager inputMethodManager = (InputMethodManager) mActivity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        inputMethodManager.restartInput(mActivity.getTerminalView());
+        // Withdraws the old request, so that the next one counts as new.
+        WindowCompat.getInsetsController(mActivity.getWindow(), mActivity.getWindow().getDecorView())
+            .hide(WindowInsetsCompat.Type.ime());
+    }
+
     @Override
     public void onDisplayAdded(int displayId) {
         update();
@@ -180,12 +206,14 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         private static final float BOTTOM_ROW_MAX_TEXT_SHARE = 0.6f;
 
         private final TermuxActivity mActivity;
+        private final Runnable mClaimKeyboard;
         ExtraKeysView mKeys;
         private ExtraKeysView mBottomRow;
 
-        KeysWindow(TermuxActivity activity, Display display) {
+        KeysWindow(TermuxActivity activity, Display display, Runnable claimKeyboard) {
             super(activity, display, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             mActivity = activity;
+            mClaimKeyboard = claimKeyboard;
         }
 
         @Override
@@ -203,7 +231,8 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             ((FrameLayout.LayoutParams) mKeys.getLayoutParams()).topMargin =
                 Math.round(TOP_GAP_DP * getResources().getDisplayMetrics().density);
             mBottomRow = addKeys(root, Gravity.BOTTOM, BottomRow.getKeys(), new BottomRow(termuxKeys,
-                () -> ActivityUtils.startActivity(mActivity, new Intent(mActivity, SettingsActivity.class))));
+                () -> ActivityUtils.startActivity(mActivity, new Intent(mActivity, SettingsActivity.class)),
+                mClaimKeyboard));
             setContentView(root);
         }
 

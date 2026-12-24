@@ -30,8 +30,14 @@ are built for that path. So it replaces Termux on a device rather than sitting b
 - `ds` is the default branch: upstream plus our changes. Everything reaches it through a pull request.
 
 To keep syncs easy, put new code in `com.termux.app.ds`, change upstream's files only where they have
-to call it, and don't edit upstream's workflow files. Ours are the ones named `ds-*.yml`; upstream's
-are disabled in the repository's Actions settings.
+to call it, and don't edit upstream's workflow files. Ours are the ones named `ds-*.yml`. Upstream's
+only run on `master` and when someone publishes a release by hand, and aren't wanted here. GitHub can't
+disable a workflow before it has been triggered once, so disable those that show up after a sync:
+
+```sh
+gh workflow list -R brpjerry/termux-ds
+gh workflow disable -R brpjerry/termux-ds debug_build.yml    # and so on
+```
 
 ## Syncing with upstream
 

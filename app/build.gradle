@@ -43,7 +43,7 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 118
+        versionCode((System.getenv("TERMUX_DS_VERSION_CODE") ?: "118").toInteger()) // Set by ds-release.yml
         versionName "0.118.0"
 
         if (appVersionName) versionName = appVersionName
@@ -84,6 +84,16 @@ android {
             storePassword 'xrj45yWGLbsO7W0v'
             keyPassword 'xrj45yWGLbsO7W0v'
         }
+
+        // The termux-ds release key, see docs/fork.md. Without it, release builds are unsigned like upstream's.
+        if (System.getenv("RELEASE_KEYSTORE")) {
+            release {
+                storeFile file(System.getenv("RELEASE_KEYSTORE"))
+                storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -91,6 +101,7 @@ android {
             minifyEnabled true
             shrinkResources false // Reproducible builds
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.findByName("release")
         }
 
         debug {

@@ -1,0 +1,92 @@
+name: termux-ds release
+
+# Push a tag such as v0.118.0-ds.1 to publish that version. See docs/fork.md.
+on:
+  push:
+    tags: ['v*-ds.*']
+
+permissions:
+  contents: read
+
+env:
+  # The release key's certificate. Every release must be signed with it, or installed copies
+  # cannot update; the build stops if the secrets hold any other key.
+  RELEASE_CERT_SHA256: 16da865eaade3ecca57e5d1e7262952035ef42bfadef73da32e6201835477b3f
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ds-ci.yml
+
+  release:
+    name: Sign and publish
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - name: Work out the version from the tag
+        run: |
+          upstream=$(sed -n 's/^ *versionName "\(.*\)"$/\1/p' app/build.gradle)
+          number=${GITHUB_REF_NAME##*-ds.}
+          if ! [[ $number =~ ^[1-9][0-9]*$ ]] || [ "$GITHUB_REF_NAME" != "v$upstream-ds.$number" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME should be v$upstream-ds.<number>"
+            exit 1
+          fi
+          {
+            echo "TERMUX_APP_VERSION_NAME=$upstream-ds.$number"
+            echo "TERMUX_APK_VERSION_TAG=$upstream-ds.$number"
+            echo "TERMUX_DS_VERSION_CODE=$((2000 + number))"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the signed release APK
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          # A PKCS12 keystore's key shares the store's password.
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: termux-ds
+          TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "1"
+        run: |
+          export RELEASE_KEYSTORE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$RELEASE_KEYSTORE"' EXIT
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE"
+          ./gradlew :app:assembleRelease
+          mkdir dist
+          cp "app/build/outputs/apk/release/termux-app_${TERMUX_APK_VERSION_TAG}_arm64-v8a.apk" \
+            "dist/termux-ds-$TERMUX_APP_VERSION_NAME-arm64-v8a.apk"
+
+      - name: Check the signature and version
+        run: |
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs dist/*.apk | tee signer.txt
+          if ! grep -q "certificate SHA-256 digest: $RELEASE_CERT_SHA256" signer.txt; then
+            echo "::error::The APK is not signed with the release key"
+            exit 1
+          fi
+          "$tools/aapt2" dump badging dist/*.apk | head -1 | tee badging.txt
+          grep -q "versionCode='$TERMUX_DS_VERSION_CODE' versionName='$TERMUX_APP_VERSION_NAME'" badging.txt
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          cat > notes.md <<NOTES
+          Termux with its extra keys on the bottom screen of dual-screen handhelds. For 64-bit ARM devices.
+
+          **Install:** Android won't install this over Termux from F-Droid or termux/termux-app, because the signing keys differ. Uninstall that one first. That deletes its files, so back up anything you need.
+
+          **Verify:** \`sha256sum -c SHA256SUMS\` checks the download. The signing certificate's SHA-256 fingerprint is in docs/fork.md.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "termux-ds $TERMUX_APP_VERSION_NAME" \
+            --notes-file notes.md --generate-notes

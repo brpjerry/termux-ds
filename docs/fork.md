@@ -1,0 +1,61 @@
+# termux-ds
+
+A fork of [termux/termux-app](https://github.com/termux/termux-app) for dual-screen Android handhelds
+such as the Retroid Pocket Duo. It keeps upstream's app id, `com.termux`, because Termux's packages
+are built for that path. So it replaces Termux on a device rather than sitting beside it.
+
+## Branches
+
+- `master` is an exact copy of upstream. Never commit to it.
+- `ds` is the default branch: upstream plus our changes. Everything reaches it through a pull request.
+
+To keep syncs easy, put new code in `com.termux.app.ds`, change upstream's files only where they have
+to call it, and don't edit upstream's workflow files. Ours are the ones named `ds-*.yml`; upstream's
+are disabled in the repository's Actions settings.
+
+## Syncing with upstream
+
+```sh
+git fetch https://github.com/termux/termux-app.git master
+git push origin FETCH_HEAD:refs/heads/master      # refuses if master ever diverged
+git switch -c sync-upstream origin/ds
+git merge FETCH_HEAD
+git push -u origin sync-upstream
+```
+
+Open a pull request into `ds` and merge it with a **merge commit**. Squashing drops upstream's history,
+and the next sync would conflict with changes that are already in.
+
+## Releasing
+
+1. Pick the next number. It only ever goes up, also when upstream's version changes, because the
+   APK's `versionCode` is 2000 plus that number and Android only installs an update with a higher one.
+2. Tag the merged commit on `ds` and push the tag:
+
+   ```sh
+   git switch ds && git pull
+   git tag v0.118.0-ds.1      # v<versionName in app/build.gradle>-ds.<number>
+   git push origin v0.118.0-ds.1
+   ```
+
+`ds-release.yml` runs CI, builds the arm64 APK, checks its signature and version, and publishes it.
+
+## The release key
+
+- A PKCS12 keystore with one RSA 4096 key, alias `termux-ds`, valid until 2056. Its certificate's
+  SHA-256 fingerprint is
+  `16:DA:86:5E:AA:DE:3E:CC:A5:7E:5D:1E:72:62:95:20:35:EF:42:BF:AD:EF:73:DA:32:E6:20:18:35:47:7B:3F`.
+- The repository's Actions secrets `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` hold it.
+  Secrets can't be read back, so keep the original files backed up. Without the key, installed copies
+  can't be updated.
+- Plugin apps such as Termux:API only install next to an app signed with the same key, so F-Droid's
+  and GitHub's builds of them don't work with this fork.
+
+To sign a release build locally:
+
+```sh
+export RELEASE_KEYSTORE=/path/to/termux-ds-release.jks RELEASE_KEY_ALIAS=termux-ds
+read -rs RELEASE_KEYSTORE_PASSWORD && export RELEASE_KEYSTORE_PASSWORD
+export RELEASE_KEY_PASSWORD="$RELEASE_KEYSTORE_PASSWORD" TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1
+./gradlew :app:assembleRelease    # app/build/outputs/apk/release/
+```

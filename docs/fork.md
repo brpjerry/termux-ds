@@ -4,6 +4,26 @@ A fork of [termux/termux-app](https://github.com/termux/termux-app) for dual-scr
 such as the Retroid Pocket Duo. It keeps upstream's app id, `com.termux`, because Termux's packages
 are built for that path. So it replaces Termux on a device rather than sitting beside it.
 
+## What it adds
+
+- **Extra keys on the bottom screen.** While Termux is on the top screen, its extra keys show on the
+  second built-in screen and the terminal gets the whole top one. `extra-keys`,
+  `terminal-toolbar-height` and the key bar toggle (hold KEYBOARD in the drawer) work as usual.
+- **A row of [herdr](https://github.com/herdrdev/herdr) shortcuts** under Termux's own two rows, for
+  herdr's default bindings with prefix `ctrl+b`:
+
+  | Key | Tap | Swipe up |
+  |---|---|---|
+  | `^B` | the prefix alone | help |
+  | `NEW` | new tab | close tab |
+  | `◀TAB` | previous tab | copy mode |
+  | `TAB▶` | next tab | next pane |
+  | `GOTO` | go to | workspaces |
+  | `SPLIT` | split side by side | split stacked |
+  | `ZOOM` | zoom pane | detach |
+
+  Setting `extra-keys` in `~/.termux/termux.properties` replaces all three rows.
+
 ## Branches
 
 - `master` is an exact copy of upstream. Never commit to it.

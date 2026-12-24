@@ -326,7 +326,15 @@ public final class TermuxPropertyConstants {
     /** Defines the key for extra keys */
     public static final String KEY_EXTRA_KEYS =  "extra-keys"; // Default: "extra-keys"
     //public static final String DEFAULT_IVALUE_EXTRA_KEYS = "[[ESC, TAB, CTRL, ALT, {key: '-', popup: '|'}, DOWN, UP]]"; // Single row
-    public static final String DEFAULT_IVALUE_EXTRA_KEYS = "[['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','PGUP'], ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]"; // Double row
+    public static final String DEFAULT_IVALUE_EXTRA_KEYS = "[['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','PGUP'], ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN'], " + // Double row
+        // termux-ds: shortcuts for the herdr terminal multiplexer, with its default prefix CTRL+b
+        "[{macro: 'CTRL b', display: '^B', popup: {macro: 'CTRL b ?', display: 'help'}}, " +
+        "{macro: 'CTRL b c', display: 'new', popup: {macro: 'CTRL b X', display: 'close'}}, " +
+        "{macro: 'CTRL b p', display: '◀tab', popup: {macro: 'CTRL b [', display: 'copy'}}, " +
+        "{macro: 'CTRL b n', display: 'tab▶', popup: {macro: 'CTRL b TAB', display: 'pane▶'}}, " +
+        "{macro: 'CTRL b g', display: 'goto', popup: {macro: 'CTRL b w', display: 'spaces'}}, " +
+        "{macro: 'CTRL b v', display: 'split', popup: {macro: 'CTRL b -', display: 'split–'}}, " +
+        "{macro: 'CTRL b z', display: 'zoom', popup: {macro: 'CTRL b q', display: 'detach'}}]]";
 
     /** Defines the key for extra keys style */
     public static final String KEY_EXTRA_KEYS_STYLE =  "extra-keys-style"; // Default: "extra-keys-style"

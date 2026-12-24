@@ -1,28 +1,42 @@
 package com.termux.app.ds;
 
+import android.app.ActivityManager;
 import android.app.Presentation;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager.widget.ViewPager;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
+import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.view.KeyboardUtils;
 
 /**
- * Shows the extra keys on the bottom screen of a dual-screen handheld instead of under the terminal.
+ * Shows the extra keys on the bottom screen of a dual-screen handheld instead of under the terminal,
+ * and the {@link BottomRow} at that screen's bottom edge, which leaves room for a keyboard in between.
  * Without a usable second screen the normal key bar is left as it is.
  */
 public final class SecondScreenKeys implements DisplayManager.DisplayListener {
@@ -88,7 +102,7 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             dismiss();
             mHandler.postDelayed(mRestoreKeyBar, SCREEN_OFF_DELAY_MS);
         } else if (display != null && show(display)) {
-            mWindow.setRows(keys.getMatrix().length, mKeyBarDensity);
+            mWindow.setHeights(keys.getMatrix().length, mKeyBarDensity);
             hideKeyBar();
         } else {
             dismiss();
@@ -100,7 +114,7 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         if (mWindow != null && mWindow.getDisplay().getDisplayId() == display.getDisplayId()) return true;
         dismiss();
 
-        KeysWindow window = new KeysWindow(mActivity, display);
+        KeysWindow window = new KeysWindow(mActivity, display, this::claimKeyboard);
         // The system closes the window itself when its display goes away or changes size.
         window.setOnDismissListener(dialog -> {
             if (mWindow != window) return;
@@ -143,6 +157,29 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         keyBar.setVisibility(mActivity.getPreferences().shouldShowTerminalToolbar() ? View.VISIBLE : View.GONE);
     }
 
+    /**
+     * Makes the terminal the keyboard's target again. When something else on the second screen gets
+     * focus, such as the device's own menu, Android closes the keyboard and gives it to that window.
+     * The activity isn't told, because its window keeps the focus of its own screen: it goes on asking
+     * for a keyboard that it thinks it has requested already, and Android ignores that.
+     */
+    private void claimKeyboard() {
+        // Older versions keep no such request, and can't tell reliably if the keyboard is visible.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        if (KeyboardUtils.isSoftKeyboardVisible(mActivity)) return;
+
+        // Only the screen that was used last can have the keyboard.
+        ActivityManager activityManager = (ActivityManager) mActivity.getSystemService(Context.ACTIVITY_SERVICE);
+        for (ActivityManager.AppTask task : activityManager.getAppTasks()) {
+            if (task.getTaskInfo().id == mActivity.getTaskId()) task.moveToFront();
+        }
+        InputMethodManager inputMethodManager = (InputMethodManager) mActivity.getSystemService(Context.INPUT_METHOD_SERVICE);
+        inputMethodManager.restartInput(mActivity.getTerminalView());
+        // Withdraws the old request, so that the next one counts as new.
+        WindowCompat.getInsetsController(mActivity.getWindow(), mActivity.getWindow().getDecorView())
+            .hide(WindowInsetsCompat.Type.ime());
+    }
+
     @Override
     public void onDisplayAdded(int displayId) {
         update();
@@ -166,12 +203,20 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         /** Keys with a popup show it on swipe up, which needs some room above the first row. */
         private static final int TOP_GAP_DP = 24;
 
-        private final TermuxActivity mActivity;
-        ExtraKeysView mKeys;
+        /** The bottom row has symbols only, which are hard to make out at the size of the other keys. */
+        private static final int BOTTOM_ROW_TEXT_SP = 22;
+        /** The most of the row's height that the text size may take, or the symbols get cut off. */
+        private static final float BOTTOM_ROW_MAX_TEXT_SHARE = 0.6f;
 
-        KeysWindow(TermuxActivity activity, Display display) {
+        private final TermuxActivity mActivity;
+        private final Runnable mClaimKeyboard;
+        ExtraKeysView mKeys;
+        private ExtraKeysView mBottomRow;
+
+        KeysWindow(TermuxActivity activity, Display display, Runnable claimKeyboard) {
             super(activity, display, R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             mActivity = activity;
+            mClaimKeyboard = claimKeyboard;
         }
 
         @Override
@@ -184,15 +229,23 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             root.setBackgroundColor(Color.BLACK);
             root.setFitsSystemWindows(true);
 
-            mKeys = (ExtraKeysView) getLayoutInflater().inflate(R.layout.view_terminal_toolbar_extra_keys, root, false);
-            mKeys.setExtraKeysViewClient(mActivity.getTermuxTerminalExtraKeys());
-            mKeys.setButtonTextAllCaps(mActivity.getProperties().shouldExtraKeysTextBeAllCaps());
-            mKeys.reload(mActivity.getTermuxTerminalExtraKeys().getExtraKeysInfo(), mActivity.getTerminalToolbarDefaultHeight());
-
-            FrameLayout.LayoutParams layoutParams = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0);
-            layoutParams.topMargin = Math.round(TOP_GAP_DP * getResources().getDisplayMetrics().density);
-            root.addView(mKeys, layoutParams);
+            TermuxTerminalExtraKeys termuxKeys = mActivity.getTermuxTerminalExtraKeys();
+            mKeys = addKeys(root, Gravity.TOP, termuxKeys.getExtraKeysInfo(), termuxKeys);
+            ((FrameLayout.LayoutParams) mKeys.getLayoutParams()).topMargin =
+                Math.round(TOP_GAP_DP * getResources().getDisplayMetrics().density);
+            mBottomRow = addKeys(root, Gravity.BOTTOM, BottomRow.getKeys(), new BottomRow(termuxKeys,
+                () -> ActivityUtils.startActivity(mActivity, new Intent(mActivity, SettingsActivity.class)),
+                mClaimKeyboard));
             setContentView(root);
+        }
+
+        private ExtraKeysView addKeys(FrameLayout root, int gravity, ExtraKeysInfo keys, ExtraKeysView.IExtraKeysView client) {
+            ExtraKeysView view = (ExtraKeysView) getLayoutInflater().inflate(R.layout.view_terminal_toolbar_extra_keys, root, false);
+            view.setExtraKeysViewClient(client);
+            view.setButtonTextAllCaps(mActivity.getProperties().shouldExtraKeysTextBeAllCaps());
+            view.reload(keys, mActivity.getTerminalToolbarDefaultHeight());
+            root.addView(view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, gravity));
+            return view;
         }
 
         @Override
@@ -202,13 +255,23 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
             if (mActivity.getExtraKeysView() == mKeys) mActivity.setExtraKeysView(null);
         }
 
-        void setRows(int rows, float keyBarDensity) {
+        void setHeights(int rows, float keyBarDensity) {
+            setHeight(mKeys, rows, keyBarDensity);
+            setHeight(mBottomRow, 1, keyBarDensity);
+
+            float textSize = Math.min(mBottomRow.getLayoutParams().height * BOTTOM_ROW_MAX_TEXT_SHARE,
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BOTTOM_ROW_TEXT_SP, getResources().getDisplayMetrics()));
+            for (int i = 0; i < mBottomRow.getChildCount(); i++)
+                ((TextView) mBottomRow.getChildAt(i)).setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
+        }
+
+        private void setHeight(ExtraKeysView view, int rows, float keyBarDensity) {
             int height = SecondScreen.keysHeightPx(mActivity.getTerminalToolbarDefaultHeight(),
                 keyBarDensity, getResources().getDisplayMetrics().density,
                 rows, mActivity.getProperties().getTerminalToolbarHeightScaleFactor());
-            if (mKeys.getLayoutParams().height == height) return;
-            mKeys.getLayoutParams().height = height;
-            mKeys.requestLayout();
+            if (view.getLayoutParams().height == height) return;
+            view.getLayoutParams().height = height;
+            view.requestLayout();
         }
 
     }

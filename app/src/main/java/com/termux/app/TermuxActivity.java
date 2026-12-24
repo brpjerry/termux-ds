@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -28,6 +29,7 @@ import android.widget.Toast;
 
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
+import com.termux.app.ds.SecondScreenKeys;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
@@ -132,6 +134,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The client for the {@link #mExtraKeysView}.
      */
     TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
+
+    /**
+     * Moves the extra keys to the second screen of dual-screen devices.
+     */
+    private SecondScreenKeys mSecondScreenKeys;
 
     /**
      * The termux sessions list controller.
@@ -245,6 +252,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setTerminalToolbarView(savedInstanceState);
 
+        mSecondScreenKeys = new SecondScreenKeys(this);
+
         setSettingsButtonView();
 
         setNewSessionButtonView();
@@ -299,6 +308,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             addTermuxActivityRootViewGlobalLayoutListener();
 
         registerTermuxActivityBroadcastReceiver();
+
+        mSecondScreenKeys.onStart();
     }
 
     @Override
@@ -341,6 +352,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         removeTermuxActivityRootViewGlobalLayoutListener();
 
         unregisterTermuxActivityBroadcastReceiver();
+        mSecondScreenKeys.onStop();
         getDrawer().closeDrawers();
     }
 
@@ -363,6 +375,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } catch (Exception e) {
             // ignore.
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+
+        // The activity may have been moved to another display.
+        if (mSecondScreenKeys != null) mSecondScreenKeys.update();
     }
 
     @Override
@@ -549,6 +569,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Focus the text input view if just revealed.
             findViewById(R.id.terminal_toolbar_text_input).requestFocus();
         }
+        mSecondScreenKeys.update();
     }
 
     private void saveTerminalToolbarTextInput(Bundle savedInstanceState) {
@@ -980,6 +1001,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setMargins();
         setTerminalToolbarHeight();
+        mSecondScreenKeys.update();
 
         FileReceiverActivity.updateFileReceiverActivityComponentsState(this);
 

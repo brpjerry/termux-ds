@@ -59,23 +59,26 @@
 - Test: `app/src/test/java/com/termux/app/ds/SecondScreenTest.java`
 
 **Interfaces produced:**
-- `SecondScreen.isUsable(int displayId, int state, String description, int activityDisplayId) -> boolean`
+- `SecondScreen.isUsable(int displayId, int activityDisplayId) -> boolean`
+- `SecondScreen.isBuiltIn(int connectionToSinkType, String description) -> boolean`
 - `SecondScreen.find(Activity activity) -> @Nullable Display`
 - `SecondScreen.keysHeightPx(float rowHeightPx, float fromDensity, float toDensity, int rows, float scale) -> int`
 - `SecondScreenKeys(TermuxActivity)` with `onStart()`, `onStop()`, `update()`
 
-- [ ] Write the failing tests, with descriptions shaped like the Duo's `Display.toString()` (`Display id 2: DisplayInfo{"Built-in Screen#2", displayId 2, ..., type INTERNAL, ...}`):
-  - `secondBuiltInPanelIsUsed`: id 2, on, `type INTERNAL`, activity on 0 → true; also `type BUILT_IN` (before Android 11)
-  - `externalDisplayIsNotUsed`: `type EXTERNAL`, `type HDMI`, `type VIRTUAL`, `type OVERLAY` → false
-  - `activityOnSecondScreenIsNotUsed`: display 2 or 0 with activity on 2 → false
-  - `panelThatIsOffIsNotUsed`: `Display.STATE_OFF` → false
-  - `unknownDisplayTypeIsNotUsed`: no `type` in the text → false
+- [ ] Write the failing tests. On Android 16 an app's `Display.toString()` leaves out the display's type (the shell's doesn't), so the connection in `DeviceProductInfo` (Android 12 and later) decides, and the text only counts when the connection is unknown:
+  - `panelIsBuiltInWhenItsConnectionSaysSo`: `CONNECTION_TO_SINK_BUILT_IN`, no type in the text → true
+  - `panelIsBuiltInByTypeWhenItsConnectionIsUnknown`: `type INTERNAL`, and `type BUILT_IN` (before Android 11) → true
+  - `externalDisplayIsNotBuiltIn`: direct or transitive connection, or `type EXTERNAL`, `HDMI`, `WIFI`, `OVERLAY`, `VIRTUAL` → false
+  - `displayThatDoesNotSayWhatItIsIsNotBuiltIn`: unknown connection, no type → false
+  - `onlyAnotherScreenIsUsed`: display 2 with the activity on 0 → true; display 0 → false
+  - `activityOnSecondScreenKeepsItsKeys`: display 2 or 0 with the activity on 2 → false
   - `keysHeightFollowsTheSecondScreensDensity`: (75, 2, 2, 2 rows, 1) → 150; (86.25, 2.3, 2, 3 rows, 1) → 225; scale 2 doubles it
 - [ ] Run `./gradlew :app:testDebugUnitTest --tests '*SecondScreenTest'`; expect a compile failure.
 - [ ] Implement `SecondScreen`. The activity must be on `Display.DEFAULT_DISPLAY`; candidates come from `DisplayManager.DISPLAY_CATEGORY_PRESENTATION`.
 - [ ] Run the tests; expect them to pass.
 - [ ] Implement `SecondScreenKeys`. `update()` is idempotent, because display-changed events are frequent:
   - usable screen and `shouldShowTerminalToolbar()`: show the window (`FLAG_NOT_FOCUSABLE`, black, keys at the top under a 24dp gap), hide the pager, `activity.setExtraKeysView(<bottom view>)` so CTRL/ALT are read from it;
+  - the second screen is off: dismiss, and restore the pager only after 1 s, because the screen also goes off and on around the main one when the device sleeps and wakes;
   - otherwise: dismiss, restore the pager's visibility from the preference and its own `ExtraKeysView`;
   - `WindowManager.InvalidDisplayException` counts as no usable screen.
 - [ ] Hook into `TermuxActivity`: create after `setTerminalToolbarView`; `onStart`/`onStop`; `update()` from `toggleTerminalToolbar`, `reloadActivityStyling` and `onConfigurationChanged`.

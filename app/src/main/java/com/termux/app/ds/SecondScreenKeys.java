@@ -8,6 +8,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
@@ -175,6 +176,8 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
 
         /** The bottom row has symbols only, which are hard to make out at the size of the other keys. */
         private static final int BOTTOM_ROW_TEXT_SP = 22;
+        /** The most of the row's height that the text size may take, or the symbols get cut off. */
+        private static final float BOTTOM_ROW_MAX_TEXT_SHARE = 0.6f;
 
         private final TermuxActivity mActivity;
         ExtraKeysView mKeys;
@@ -201,8 +204,6 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
                 Math.round(TOP_GAP_DP * getResources().getDisplayMetrics().density);
             mBottomRow = addKeys(root, Gravity.BOTTOM, BottomRow.getKeys(), new BottomRow(termuxKeys,
                 () -> ActivityUtils.startActivity(mActivity, new Intent(mActivity, SettingsActivity.class))));
-            for (int i = 0; i < mBottomRow.getChildCount(); i++)
-                ((TextView) mBottomRow.getChildAt(i)).setTextSize(BOTTOM_ROW_TEXT_SP);
             setContentView(root);
         }
 
@@ -225,6 +226,11 @@ public final class SecondScreenKeys implements DisplayManager.DisplayListener {
         void setHeights(int rows, float keyBarDensity) {
             setHeight(mKeys, rows, keyBarDensity);
             setHeight(mBottomRow, 1, keyBarDensity);
+
+            float textSize = Math.min(mBottomRow.getLayoutParams().height * BOTTOM_ROW_MAX_TEXT_SHARE,
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BOTTOM_ROW_TEXT_SP, getResources().getDisplayMetrics()));
+            for (int i = 0; i < mBottomRow.getChildCount(); i++)
+                ((TextView) mBottomRow.getChildAt(i)).setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
         }
 
         private void setHeight(ExtraKeysView view, int rows, float keyBarDensity) {

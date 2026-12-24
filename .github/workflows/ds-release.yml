@@ -60,6 +60,9 @@ jobs:
           export RELEASE_KEYSTORE="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$RELEASE_KEYSTORE"' EXIT
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE"
+          # On its own and first: in a release build, Gradle starts the native build that needs
+          # these files before it downloads them.
+          ./gradlew :app:downloadBootstraps
           ./gradlew :app:assembleRelease
           mkdir dist
           cp "app/build/outputs/apk/release/termux-app_${TERMUX_APK_VERSION_TAG}_arm64-v8a.apk" \

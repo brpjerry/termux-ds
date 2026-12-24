@@ -85,5 +85,6 @@ export RELEASE_KEYSTORE=/path/to/termux-ds-release.jks RELEASE_KEY_ALIAS=termux-
 read -rs RELEASE_KEYSTORE_PASSWORD && export RELEASE_KEYSTORE_PASSWORD
 export RELEASE_KEY_PASSWORD="$RELEASE_KEYSTORE_PASSWORD" TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1
 export TERMUX_DS_VERSION_CODE=2001    # at least that of the installed release, or Android refuses the update
-./gradlew :app:assembleRelease    # app/build/outputs/apk/release/
+./gradlew :app:downloadBootstraps    # on its own and first, or the native build misses these files
+./gradlew :app:assembleRelease       # app/build/outputs/apk/release/
 ```

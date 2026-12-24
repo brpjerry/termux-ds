@@ -23,6 +23,9 @@ are built for that path. So it replaces Termux on a device rather than sitting b
   | `ZOOM` | zoom pane | detach |
 
   Setting `extra-keys` in `~/.termux/termux.properties` replaces all three rows.
+- **Sidebar, keyboard and settings buttons** (☰ ⌨ ⚙) at the bottom edge of the bottom screen, with
+  room for a keyboard above them. With gesture navigation Android takes the swipe that opens the
+  sidebar, and a tap on the terminal doesn't bring up the keyboard while a program uses the mouse.
 
 ## Branches
 
